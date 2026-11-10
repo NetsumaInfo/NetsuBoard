@@ -21,7 +21,14 @@ document convergence; Convex determines current membership; iroh moves already-a
 
 ## Runtime architecture
 
-`src-tauri/src/collab/service.rs` runs one actor for the process. It owns every open Loro document,
+The engine is the `netsuboard-collab` crate (`src-tauri/collab-core`), free of Tauri so another host
+(the Android app, through UniFFI) can link it. The desktop app keeps only the glue in
+`src-tauri/src/collab/`: the Tauri commands and the `collab://` media protocol. A host installs
+a tokio handle (`runtime::install`) and, off Windows, a `SecretVault` (`vault::install`) before
+starting `CollabService`; Windows defaults to DPAPI. The Convex deployment is pinned at build time
+by `collab-core/build.rs` from `NETSUBOARD_CONVEX_URL`, else `VITE_CONVEX_URL` (env or `.env.local`).
+
+`src-tauri/collab-core/src/service.rs` runs one actor for the process. It owns every open Loro document,
 project role, key epoch, local SQLite store, outbox, peer roster, media-retention pins, and Convex
 client. The actor serializes document mutations so two renderer windows cannot race the same project.
 
