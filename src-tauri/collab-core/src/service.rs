@@ -1688,7 +1688,9 @@ async fn run_actor(
                         let sync_project = project_id.as_str().to_owned();
                         crate::runtime::spawn(async move {
                             for peer in peers {
-                                let _ = super::net::sync(&sync_project, &peer).await;
+                                if let Err(error) = super::net::sync(&sync_project, &peer).await {
+                                        eprintln!("[collab] direct sync to {} failed: {error}", peer.get(..10).unwrap_or(&peer));
+                                    }
                             }
                         });
                     }
@@ -1826,7 +1828,9 @@ async fn run_actor(
                             for peer in peers {
                                 let sync_project = project_id.clone();
                                 crate::runtime::spawn(async move {
-                                    let _ = super::net::sync(&sync_project, &peer).await;
+                                    if let Err(error) = super::net::sync(&sync_project, &peer).await {
+                                        eprintln!("[collab] direct sync to {} failed: {error}", peer.get(..10).unwrap_or(&peer));
+                                    }
                                 });
                             }
                         }
@@ -1915,7 +1919,9 @@ async fn run_actor(
                             let sync_project = project_id.clone();
                             crate::runtime::spawn(async move {
                                 for peer in peers {
-                                    let _ = super::net::sync(&sync_project, &peer).await;
+                                    if let Err(error) = super::net::sync(&sync_project, &peer).await {
+                                        eprintln!("[collab] direct sync to {} failed: {error}", peer.get(..10).unwrap_or(&peer));
+                                    }
                                 }
                             });
                         }
