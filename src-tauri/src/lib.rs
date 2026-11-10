@@ -651,7 +651,7 @@ pub fn run() {
 
     builder = builder
         .register_uri_scheme_protocol("collab", |_context, request| {
-            collab::blobs::protocol_response(request)
+            collab::protocol::protocol_response(request)
         })
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
@@ -661,7 +661,7 @@ pub fn run() {
         .manage(CoreProcess(Mutex::new(None)))
         .manage(FilePathBridge(Mutex::new(std::collections::HashSet::new())))
         .manage(state::AppState::new())
-        .manage(collab::service::CollabService::spawn())
+        .manage(collab::spawn_service())
         .invoke_handler(tauri::generate_handler![
             nr_attach_file_paths,
             livesite::livesite_open,

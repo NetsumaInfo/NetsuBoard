@@ -922,7 +922,7 @@ pub(crate) fn projection_media_hashes(
 ) -> std::collections::HashSet<String> {
     fn add_asset(
         hashes: &mut std::collections::HashSet<String>,
-        asset: &crate::collab::ops::MediaAsset,
+        asset: &crate::ops::MediaAsset,
     ) {
         if let Some(hash) = &asset.content_hash {
             hashes.insert(hash.clone());
@@ -950,7 +950,7 @@ pub(crate) fn projection_media_hashes(
             }
         }
         if let Some(link) = &item.link {
-            if matches!(link.kind, crate::collab::ops::LinkKind::File) {
+            if matches!(link.kind, crate::ops::LinkKind::File) {
                 hashes.insert(link.target.clone());
             }
         }
@@ -1031,7 +1031,7 @@ mod path_tests {
         activate, apply_batch_to_doc, close, import_if_new, items, live_item, open_media_hashes,
         project_path, project_projection_from_doc, projection, Op, KEY_TEXT,
     };
-    use crate::collab::ops::{Geometry, ItemKind};
+    use crate::ops::{Geometry, ItemKind};
     use loro::{ExportMode, LoroDoc, LoroValue};
 
     /// Annuler une suppression restitue les ids d'ORIGINE : l'historique du board n'est pas celui du
@@ -1088,7 +1088,7 @@ mod path_tests {
 
     #[test]
     fn closing_the_last_lease_removes_renderer_media_authority() {
-        let token = crate::collab::ids::OpaqueToken::generate().expect("token");
+        let token = crate::ids::OpaqueToken::generate().expect("token");
         let project_id = format!("close-media-{}", token.as_str());
         projection(&project_id).expect("open document");
         assert!(open_media_hashes(&project_id)
