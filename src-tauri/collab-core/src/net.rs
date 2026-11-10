@@ -298,12 +298,12 @@ async fn accept_loop(endpoint: Endpoint) {
             if connection.alpn() == ALPN_SYNC {
                 let served =
                     tokio::time::timeout(EXCHANGE_TIMEOUT, serve_sync(&connection, peer)).await;
-                if let Err(reason) =
-                    served.unwrap_or_else(|_| Err("document exchange timed out".into()))
-                {
+                match served.unwrap_or_else(|_| Err("document exchange timed out".into())) {
+                    // A peer that reaches us is alive even when we cannot reach it back.
+                    Ok(()) => note_seen(&peer.to_string()),
                     // Closed with the reason so the caller sees "not a member" instead of a silent
                     // hang it cannot tell apart from a network failure.
-                    connection.close(2u32.into(), reason.as_bytes());
+                    Err(reason) => connection.close(2u32.into(), reason.as_bytes()),
                 }
                 return;
             }

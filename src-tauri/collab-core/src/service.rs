@@ -23,7 +23,11 @@ const ROSTER_REFRESH_INTERVAL: Duration = Duration::from_secs(30);
 /// Direct peer-to-peer delivery is the fast path, but it fails on a bad mobile network or behind a
 /// strict NAT; Convex is the store-and-forward path, and it was only read when a project opened,
 /// so a project kept open never saw those changes. Ported from NetsuRush.
-const CATCH_UP_INTERVAL: Duration = Duration::from_secs(20);
+const CATCH_UP_INTERVAL: Duration = Duration::from_secs(30);
+/// A device heard from this recently is exchanging directly; its project needs no Convex catch-up.
+const LIVE_PEER_MS: u64 = 60_000;
+/// The longest a quiet project waits between two Convex catch-ups.
+const MAX_CATCH_UP_WAIT: Duration = Duration::from_secs(10 * 60);
 const MAX_PUBLISH_RETRY: Duration = Duration::from_secs(15 * 60);
 const MEDIA_NOTICE_INTERVAL: Duration = Duration::from_secs(60 * 60);
 
@@ -1490,16 +1494,39 @@ async fn run_actor(
     let mut active: HashMap<ProjectId, ActiveProject> = HashMap::new();
     let mut scenes: HashMap<String, ProjectId> = HashMap::new();
     let mut convex: Option<ConvexClient> = None;
+    // When each project may next re-read Convex, and how long it waits after a quiet read.
+    let mut catch_up_due: HashMap<ProjectId, (Instant, Duration)> = HashMap::new();
     while let Some(command) = receiver.recv().await {
         match command {
             Command::CatchUp => {
                 let Some(client) = convex.as_ref() else { continue };
+                let seen = super::net::peer_last_seen();
                 for (project_id, project) in active.iter_mut() {
+                    // Convex is the fallback: a project whose devices answer directly already has
+                    // their changes, and re-reading its whole checkpoint every few seconds only costs
+                    // bandwidth.
+                    let live = project
+                        .roster
+                        .devices
+                        .iter()
+                        .filter(|device| is_other_device(device))
+                        .any(|device| seen.get(&device.endpoint_id).is_some_and(|age| *age < LIVE_PEER_MS));
+                    if live {
+                        continue;
+                    }
+                    let now = Instant::now();
+                    let (due, wait) = catch_up_due.get(project_id).copied().unwrap_or((now, CATCH_UP_INTERVAL));
+                    if now < due {
+                        continue;
+                    }
                     let before = doc::projection(project_id.as_str()).map(|p| p.revision).ok();
                     match recover_from_convex(client, project_id).await {
                         Ok(state) => {
                             project.checkpoint_epoch = project.checkpoint_epoch.max(state.checkpoint_epoch);
                             let after = doc::projection(project_id.as_str()).map(|p| p.revision).ok();
+                            // Nothing new: wait twice as long next time, up to MAX_CATCH_UP_WAIT.
+                            let next_wait = if after != before { CATCH_UP_INTERVAL } else { (wait * 2).min(MAX_CATCH_UP_WAIT) };
+                            catch_up_due.insert(project_id.clone(), (now + next_wait, next_wait));
                             if after.is_some() && after != before {
                                 if let Some(sink) = change_sink.get() {
                                     sink(project_id.as_str(), after.unwrap_or_default());
