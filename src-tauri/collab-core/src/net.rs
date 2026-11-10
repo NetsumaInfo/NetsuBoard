@@ -396,14 +396,49 @@ fn note_seen(id: &str) {
     guard
         .get_or_insert_with(std::collections::HashMap::new)
         .insert(id.to_owned(), Instant::now());
+    set_paused(id, false);
+}
+
+/// How long a peer that could not be reached is left alone. Every edit dials every device of the
+/// project; one that is switched off or long gone would otherwise be dialled again on each keystroke.
+/// Changes still reach it through Convex once it comes back, and it is tried again as soon as it is
+/// heard from.
+const UNREACHABLE_PAUSE: Duration = Duration::from_secs(120);
+
+/// What [`sync`] answers while a peer is paused: not a new failure, so callers do not report it.
+pub const PEER_PAUSED: &str = "peer recently unreachable, paused";
+
+static UNREACHABLE: Mutex<Option<HashMap<String, Instant>>> = Mutex::new(None);
+
+fn paused(id: &str) -> bool {
+    let guard = UNREACHABLE.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+    guard
+        .as_ref()
+        .and_then(|map| map.get(id))
+        .is_some_and(|until| Instant::now() < *until)
+}
+
+fn set_paused(id: &str, pause: bool) {
+    let mut guard = UNREACHABLE.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+    let map = guard.get_or_insert_with(HashMap::new);
+    if pause {
+        map.insert(id.to_owned(), Instant::now() + UNREACHABLE_PAUSE);
+    } else {
+        map.remove(id);
+    }
 }
 
 pub async fn sync(project_id: &str, id: &str) -> Result<SyncResult, String> {
+    if paused(id) {
+        return Err(PEER_PAUSED.to_owned());
+    }
     let result = tokio::time::timeout(EXCHANGE_TIMEOUT, sync_inner(project_id, id))
         .await
-        .map_err(|_| "document exchange timed out".to_string())?;
-    if result.is_ok() {
-        note_seen(id);
+        .map_err(|_| "document exchange timed out".to_string())
+        .and_then(|inner| inner);
+    match &result {
+        Ok(_) => note_seen(id),
+        Err(_) => set_paused(id, true),
     }
     result
 }
@@ -657,5 +692,19 @@ mod tests {
         assert_eq!(project_role("project", &peer), Some(true));
         replace_project_peers(&[]);
         assert_eq!(project_role("project", &peer), None);
+    }
+}
+
+#[cfg(test)]
+mod pause_tests {
+    use super::*;
+
+    #[test]
+    fn a_failed_peer_is_paused_until_it_is_heard_from() {
+        let peer = "pause-test-peer";
+        set_paused(peer, true);
+        assert!(paused(peer));
+        note_seen(peer);
+        assert!(!paused(peer));
     }
 }

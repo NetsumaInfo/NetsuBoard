@@ -641,6 +641,15 @@ fn checked_project<'a>(
         .ok_or_else(|| CollabError::new(CollabErrorCode::Unavailable, "project is not open"))
 }
 
+/// A peer left alone after failing is not a new failure: nothing to report.
+fn paused_is_quiet(error: String) -> Result<(), String> {
+    if error == super::net::PEER_PAUSED {
+        Ok(())
+    } else {
+        Err(error)
+    }
+}
+
 /// Every device of the roster but this one. Devices of the same account are peers too: a phone and
 /// a desktop signed in to one account sync and fetch media from each other like two members do.
 fn is_other_device(device: &RosterDevice) -> bool {
@@ -1688,7 +1697,7 @@ async fn run_actor(
                         let sync_project = project_id.as_str().to_owned();
                         crate::runtime::spawn(async move {
                             for peer in peers {
-                                if let Err(error) = super::net::sync(&sync_project, &peer).await {
+                                if let Err(error) = super::net::sync(&sync_project, &peer).await.map(|_| ()).or_else(paused_is_quiet) {
                                         eprintln!("[collab] direct sync to {} failed: {error}", peer.get(..10).unwrap_or(&peer));
                                     }
                             }
@@ -1828,7 +1837,7 @@ async fn run_actor(
                             for peer in peers {
                                 let sync_project = project_id.clone();
                                 crate::runtime::spawn(async move {
-                                    if let Err(error) = super::net::sync(&sync_project, &peer).await {
+                                    if let Err(error) = super::net::sync(&sync_project, &peer).await.map(|_| ()).or_else(paused_is_quiet) {
                                         eprintln!("[collab] direct sync to {} failed: {error}", peer.get(..10).unwrap_or(&peer));
                                     }
                                 });
@@ -1919,7 +1928,7 @@ async fn run_actor(
                             let sync_project = project_id.clone();
                             crate::runtime::spawn(async move {
                                 for peer in peers {
-                                    if let Err(error) = super::net::sync(&sync_project, &peer).await {
+                                    if let Err(error) = super::net::sync(&sync_project, &peer).await.map(|_| ()).or_else(paused_is_quiet) {
                                         eprintln!("[collab] direct sync to {} failed: {error}", peer.get(..10).unwrap_or(&peer));
                                     }
                                 }
