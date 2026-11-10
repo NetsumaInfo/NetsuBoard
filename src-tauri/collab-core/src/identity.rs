@@ -215,14 +215,24 @@ pub(crate) fn collab_dir() -> PathBuf {
 ///
 /// It used to point at `~/.netsurush`, mirroring a hard-coded default on the Node side: NetsuBoard
 /// then shared its scene library and asset store with NetsuRush, and a cleanup on either side could
-/// take the other's board media with it. Both now resolve `NR_HOME`, else the NetsuBoard home, so
+/// take the other's board media with it. Both now resolve `NR_HOME`, else `~/.netsuboard`, so
 /// this function and `core/config.js#DATA_DIR` cannot drift apart. Resolving the library anywhere
 /// else means Rust looks in an empty directory, finds no scene, and refuses every media.
 pub(crate) fn board_data_dir() -> PathBuf {
     if let Some(home) = std::env::var_os("NR_DATA_DIR") {
         return PathBuf::from(home);
     }
-    home_dir()
+    // `core/config.js#DATA_DIR` is `NR_HOME`, else `~/.netsuboard` on every platform: not the
+    // `%LOCALAPPDATA%` home the keys use. Looking there found no scene and refused every media dropped
+    // into a shared board as unreadable.
+    if let Some(home) = std::env::var_os("NR_HOME") {
+        return PathBuf::from(home);
+    }
+    std::env::var_os("USERPROFILE")
+        .or_else(|| std::env::var_os("HOME"))
+        .map(PathBuf::from)
+        .unwrap_or_else(std::env::temp_dir)
+        .join(".netsuboard")
 }
 
 fn ring_path() -> PathBuf {
