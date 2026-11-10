@@ -36,6 +36,11 @@ const IS_REFERENCE_WINDOW =
 const LoginGate = lazy(() =>
   import("@/components/auth/LoginGate").then((m) => ({ default: m.LoginGate })),
 );
+const BackgroundCollabProjects = lazy(() =>
+  import("@/components/reference/BackgroundCollabProjects").then((m) => ({
+    default: m.BackgroundCollabProjects,
+  })),
+);
 const CollaborationNotifications = lazy(() =>
   import("@/components/reference/CollaborationNotifications").then((m) => ({
     default: m.CollaborationNotifications,
@@ -145,6 +150,7 @@ function Shell() {
         {convexConfigured && (
           <Suspense fallback={null}>
             <CollaborationNotifications />
+            <BackgroundCollabProjects />
           </Suspense>
         )}
 
