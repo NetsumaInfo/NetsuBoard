@@ -1510,6 +1510,11 @@ async fn run_actor(
                                 eprintln!("[collab] security refresh refused, role kept: {error}");
                             }
                             Err(error) if error.code == CollabErrorCode::Network => {}
+                            // Projects are kept open in the background, so one still waiting for
+                            // its key must not stop the others from being refreshed.
+                            Err(error) if error.code == CollabErrorCode::KeyPending => {
+                                eprintln!("[collab] security refresh waiting for a key: {error}");
+                            }
                             Err(error) => return Err(error),
                         }
                         if project.store.latest_pending()?.is_some() {
@@ -2628,6 +2633,38 @@ mod tests {
             .apply("closed-project".into(), add_batch())
             .await
             .is_err());
+    }
+
+    #[tokio::test]
+    async fn a_project_stays_open_while_any_lease_is_held() {
+        let service = service();
+        let open = || OpenProject {
+            project_id: "leased-project".into(),
+            scene_id: "scene".into(),
+            role: ProjectRole::Editor,
+        };
+        let background = service.open(open()).await.expect("first open");
+        let board = service.open(open()).await.expect("second open");
+        assert_ne!(background.lease_id, board.lease_id);
+        service
+            .close(CloseProject {
+                project_id: "leased-project".into(),
+                lease_id: board.lease_id,
+            })
+            .await
+            .expect("board closes");
+        service
+            .status("leased-project".into())
+            .await
+            .expect("still open for the background lease");
+        service
+            .close(CloseProject {
+                project_id: "leased-project".into(),
+                lease_id: background.lease_id,
+            })
+            .await
+            .expect("last lease closes");
+        assert!(service.status("leased-project".into()).await.is_err());
     }
 
     #[test]
