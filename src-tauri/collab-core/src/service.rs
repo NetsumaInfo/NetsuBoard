@@ -333,6 +333,10 @@ enum Command {
         device_id: String,
         reply: oneshot::Sender<Result<(), CollabError>>,
     },
+    SyncNow {
+        project_id: String,
+        reply: oneshot::Sender<Result<usize, CollabError>>,
+    },
     FlushCheckpoint {
         project_id: String,
         reply: oneshot::Sender<Result<(), CollabError>>,
@@ -491,6 +495,14 @@ impl CollabService {
         let (reply, receive) = oneshot::channel();
         self.send(Command::ForgetDevice { device_id, reply }, receive)
             .await
+    }
+
+    /// Exchanges with every other device of an open project now, both ways. A device that others cannot
+    /// reach (a phone behind its router) calls this while a board is on screen: its own call carries
+    /// their changes back. Returns how many devices were asked.
+    pub async fn sync_now(&self, project_id: String) -> Result<usize, CollabError> {
+        let (reply, receive) = oneshot::channel();
+        self.send(Command::SyncNow { project_id, reply }, receive).await
     }
 
     pub async fn flush_checkpoint(&self, project_id: String) -> Result<(), CollabError> {
@@ -2421,6 +2433,28 @@ async fn run_actor(
                 }
                 .await;
                 rebuild_peer_authority(&active);
+                let _ = reply.send(result);
+            }
+            Command::SyncNow { project_id, reply } => {
+                let result = checked_project(&active, &project_id).map(|(_, project)| {
+                    let peers: Vec<String> = project
+                        .roster
+                        .devices
+                        .iter()
+                        .filter(|device| is_other_device(device))
+                        .map(|device| device.endpoint_id.clone())
+                        .collect();
+                    for peer in &peers {
+                        let sync_project = project_id.clone();
+                        let peer = peer.clone();
+                        crate::runtime::spawn(async move {
+                            if let Err(error) = super::net::sync(&sync_project, &peer).await.map(|_| ()).or_else(paused_is_quiet) {
+                                eprintln!("[collab] sync now with {} failed: {error}", peer.get(..10).unwrap_or(&peer));
+                            }
+                        });
+                    }
+                    peers.len()
+                });
                 let _ = reply.send(result);
             }
             Command::FlushCheckpoint { project_id, reply } => {
