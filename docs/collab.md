@@ -429,6 +429,21 @@ pending uploads, request and inbox rows, and forces rotation. Deleting a project
 deletes every Convex row and referenced recovery storage object. The owner cannot leave; they must
 delete. The current running device cannot revoke itself.
 
+## Pairing a phone
+
+The collaboration dialog (Share > Collaborate > "Link a phone") shows a QR code that opens a shared
+board in the NetsuBoard Android app. A board that is not shared yet is shared first (same path as
+the invitation flow, nobody invited). The code encodes:
+
+```
+netsuboard://pair?v=1&c=<convex cloud url>&s=<convex site url>&p=<projectId>&n=<board name>
+```
+
+Each value goes through `encodeURIComponent`. `c` is `VITE_CONVEX_URL`, `s` is `VITE_CONVEX_SITE_URL`
+(both must be https, otherwise the button is hidden), `p` the project id, `n` the board name. The
+phone parses this exact shape: any change bumps `v`. Source: `src/lib/collab/phonePairing.ts`. On the
+phone: Settings > Computer > Scan the QR code, then sign in with the same account.
+
 ## Limits and residual risks
 
 - The WebView renderer is trusted to display plaintext that the user can already see. A renderer

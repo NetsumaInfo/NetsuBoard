@@ -846,6 +846,12 @@
     "noFriends": "Primero añade amigos en Ajustes › Cuenta.",
     "notice": "El tablero se vuelve colaborativo. Los invitados la reciben en su pantalla de inicio.",
     "close": "Cerrar",
+    "phone": {
+      "link": "Vincular un teléfono",
+      "tooltip": "Mostrar un código QR para abrir este tablero en tu teléfono",
+      "qrLabel": "Código QR para vincular un teléfono",
+      "instructions": "En el teléfono: NetsuBoard > Ajustes > Ordenador > Escanear el código QR, e inicia sesión con la misma cuenta."
+    },
     "create": "Crear e invitar",
     "invite": "Invitar",
     "saveAsBlocked": "Un proyecto colaborativo sigue controlado por su escena compartida. Usa la exportación para una copia local.",

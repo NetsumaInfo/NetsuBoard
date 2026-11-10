@@ -40,6 +40,9 @@ import {
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Spinner } from "@/components/ui/spinner";
+import { Smartphone } from "lucide-react";
+import { QrCode } from "./QrCode";
+import { pairingPayload, phonePairingAvailable } from "@/lib/collab/phonePairing";
 import { fmtBytes } from "@/lib/utils";
 
 type Profile = { userId: string; handle: string; name: string; image: string | null };
@@ -84,6 +87,7 @@ export function CollaborationDialog({
   const projectId = useBoard((state) => state.collabProjectId);
   const role = useBoard((state) => state.collabRole);
   const filePath = useBoard((state) => state.filePath);
+  const sceneName = useBoard((state) => state.sceneName);
   const sceneId = useBoard((state) => state.sceneId);
   const current = useQuery(
     api.projects.getProjectDetails,
@@ -124,6 +128,10 @@ export function CollaborationDialog({
   const [inviteRole, setInviteRole] = useState<"editor" | "viewer">("editor");
   const [confirmLifecycle, setConfirmLifecycle] = useState<"leave" | "delete" | null>(null);
   const [confirmStaleHead, setConfirmStaleHead] = useState<string | null>(null);
+  const [pairedProjectId, setPairedProjectId] = useState<string | null>(null);
+  useEffect(() => {
+    if (!open) setPairedProjectId(null);
+  }, [open]);
 
   // A board opened from a .netsu is CONVERTED into the library on the way in, not refused. The only
   // true blocker is a board that was never saved at all: there is nothing to convert.
@@ -133,6 +141,33 @@ export function CollaborationDialog({
     setPicked((current) =>
       current.includes(userId) ? current.filter((id) => id !== userId) : [...current, userId],
     );
+  }
+
+  function reportFailure(err: unknown) {
+    // Des médias illisibles après tous les recours automatiques : le mur de chemins absolus et
+    // d'erreurs OS ne dit rien d'actionnable. On nomme les fichiers, le board porte les cartes
+    // manquantes avec leurs gestes de récupération.
+    if (err instanceof UnreadableMediaError) {
+      setError(t("collab.mediaMissing", { count: err.unresolved.length, names: unresolvedNames(err.unresolved) }));
+    } else {
+      setError(collabErrorText(err, t("collab.failed")));
+    }
+  }
+
+  // Shares the board first when it is not yet, without inviting anyone, then shows the pairing code.
+  async function linkPhone() {
+    if (busy) return;
+    setBusy(true);
+    setError(null);
+    try {
+      if (blocker) throw new Error(t(`collab.${blocker}`));
+      if (!(await refreshNativeCollaborationAuth())) throw new Error(t("collab.signedOut"));
+      setPairedProjectId(projectId ?? (await shareBoard(persistence)).projectId);
+    } catch (err) {
+      reportFailure(err);
+    } finally {
+      setBusy(false);
+    }
   }
 
   async function submit() {
@@ -156,14 +191,7 @@ export function CollaborationDialog({
       }
       setPicked([]);
     } catch (err) {
-      // Des médias illisibles après tous les recours automatiques : le mur de chemins absolus et
-      // d'erreurs OS ne dit rien d'actionnable. On nomme les fichiers, le board porte les cartes
-      // manquantes avec leurs gestes de récupération.
-      if (err instanceof UnreadableMediaError) {
-        setError(t("collab.mediaMissing", { count: err.unresolved.length, names: unresolvedNames(err.unresolved) }));
-      } else {
-        setError(collabErrorText(err, t("collab.failed")));
-      }
+      reportFailure(err);
     } finally {
       setBusy(false);
     }
@@ -442,6 +470,16 @@ export function CollaborationDialog({
           </Button>
         </div>}
 
+        {pairedProjectId && (
+          <div className="flex flex-col items-center gap-2 rounded-lg border border-border p-3">
+            <QrCode
+              value={pairingPayload(pairedProjectId, sceneName)}
+              label={t("collab.phone.qrLabel")}
+              className="size-44 rounded-md"
+            />
+            <p className="text-center text-xs text-muted-foreground">{t("collab.phone.instructions")}</p>
+          </div>
+        )}
         {invited !== null && <p className="text-xs text-muted-foreground">{t("collab.invited", { count: invited })}</p>}
         {blocker && <p className="text-xs text-destructive">{t(`collab.${blocker}`)}</p>}
         {!blocker && !projectId && filePath && (
@@ -451,6 +489,18 @@ export function CollaborationDialog({
         <p className="text-xs text-muted-foreground">{t("collab.notice")}</p>
 
         <DialogFooter>
+          {isAuthenticated && phonePairingAvailable() && !blocker && !pairedProjectId && !confirmLifecycle && !confirmStaleHead && (
+            <Button
+              variant="outline"
+              size="sm"
+              className="sm:mr-auto"
+              disabled={busy}
+              title={t("collab.phone.tooltip")}
+              onClick={() => void linkPhone()}
+            >
+              <Smartphone className="size-3.5" /> {t("collab.phone.link")}
+            </Button>
+          )}
           <Button variant="outline" size="sm" onClick={() => onOpenChange(false)}>
             {t("collab.close")}
           </Button>

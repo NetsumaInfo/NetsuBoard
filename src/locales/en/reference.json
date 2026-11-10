@@ -846,6 +846,12 @@
     "noFriends": "Add friends first in Settings › Account.",
     "notice": "The board becomes collaborative. Invitees get the invitation on their home screen.",
     "close": "Close",
+    "phone": {
+      "link": "Link a phone",
+      "tooltip": "Show a QR code to open this board on your phone",
+      "qrLabel": "QR code to link a phone",
+      "instructions": "On the phone: NetsuBoard > Settings > Computer > Scan the QR code, then sign in with the same account."
+    },
     "create": "Create and invite",
     "invite": "Invite",
     "saveAsBlocked": "A collaborative project stays owned by its shared scene. Use export for a local copy.",

@@ -846,6 +846,12 @@
     "noFriends": "Ajoute d'abord des amis dans Paramètres › Compte.",
     "notice": "Le board devient collaboratif. Les invités reçoivent l'invitation sur leur écran d'accueil.",
     "close": "Fermer",
+    "phone": {
+      "link": "Lier un téléphone",
+      "tooltip": "Afficher un QR code pour ouvrir ce board sur ton téléphone",
+      "qrLabel": "QR code pour lier un téléphone",
+      "instructions": "Sur le téléphone : NetsuBoard > Paramètres > Ordinateur > Scanner le QR code, puis connecte-toi avec le même compte."
+    },
     "create": "Créer et inviter",
     "invite": "Inviter",
     "saveAsBlocked": "Un projet collaboratif reste piloté par sa scène partagée. Utilise l'export pour une copie locale.",

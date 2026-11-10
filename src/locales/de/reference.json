@@ -846,6 +846,12 @@
     "noFriends": "Füge zuerst Freunde unter Einstellungen › Konto hinzu.",
     "notice": "Das Board wird kollaborativ. Eingeladene erhalten sie auf dem Startbildschirm.",
     "close": "Schließen",
+    "phone": {
+      "link": "Smartphone verknüpfen",
+      "tooltip": "QR-Code anzeigen, um dieses Board auf dem Smartphone zu öffnen",
+      "qrLabel": "QR-Code zum Verknüpfen eines Smartphones",
+      "instructions": "Auf dem Smartphone: NetsuBoard > Einstellungen > Computer > QR-Code scannen, dann mit demselben Konto anmelden."
+    },
     "create": "Erstellen und einladen",
     "invite": "Einladen",
     "saveAsBlocked": "Kollaboratives Projekt bleibt an seine geteilte Szene gebunden. Für eine lokale Kopie exportieren.",

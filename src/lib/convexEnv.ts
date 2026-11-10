@@ -8,3 +8,6 @@ export const convexConfigured = !!(import.meta.env.VITE_CONVEX_URL as string | u
 // Deployment site (*.convex.site): HTTP routes, including the bug report relay. Distinct from
 // `VITE_CONVEX_URL` (*.convex.cloud), which serves the functions.
 export const convexSiteUrl = (import.meta.env.VITE_CONVEX_SITE_URL as string | undefined) || "";
+
+// Deployment cloud URL (*.convex.cloud): what the phone needs to reach the functions.
+export const convexCloudUrl = (import.meta.env.VITE_CONVEX_URL as string | undefined) || "";
