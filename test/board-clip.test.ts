@@ -272,7 +272,8 @@ describe("audio analysis", () => {
     }
     const a = analyse(s, sr);
     expect(a.bpm).not.toBeNull();
-    expect(Math.abs((a.bpm ?? 0) - bpm)).toBeLessThan(4);
+    // The beats' spacing gives it to within a fraction of a BPM (the lag alone rounds it).
+    expect(Math.abs((a.bpm ?? 0) - bpm)).toBeLessThan(0.6);
     expect(a.beats.length).toBeGreaterThan(18);
     const offBeat = a.beats.map((t) => Math.abs(t * 2 - Math.round(t * 2)) / 2);
     expect(Math.max(...offBeat.slice(1, -1))).toBeLessThan(0.05);

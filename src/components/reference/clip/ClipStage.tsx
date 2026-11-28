@@ -230,7 +230,7 @@ function Pinned() {
         const pos = CORNER_POS[l.pin!.corner](frame, w, h, frame.w * 0.025);
         return (
           <div key={l.id} className="absolute overflow-hidden rounded-md shadow-lg animate-in fade-in duration-300" style={{ ...pos, width: w, height: h, opacity: it.opacity ?? 1 }}>
-            <PinnedContent item={it} />
+            <PinnedContent item={it} width={w} />
           </div>
         );
       })}
@@ -238,7 +238,7 @@ function Pinned() {
   );
 }
 
-function PinnedContent({ item }: { item: BoardItem }) {
+function PinnedContent({ item, width }: { item: BoardItem; width: number }) {
   if (item.kind === "image" && item.src) return <img src={item.src} alt="" className="h-full w-full object-cover" draggable={false} />;
   if (item.kind === "video" && item.src) return <video src={item.src} muted loop autoPlay playsInline className="h-full w-full object-cover" />;
   if (item.kind === "palette" && item.colors?.length) {
@@ -248,9 +248,17 @@ function PinnedContent({ item }: { item: BoardItem }) {
       </div>
     );
   }
+  // A note keeps its own layout, scaled to the pinned size: the same picture the video export paints.
   if (item.kind === "text") {
     return (
-      <div className="h-full w-full overflow-hidden p-2" style={{ background: item.bg && item.bg !== "transparent" ? item.bg : "rgba(0,0,0,0.55)", color: item.color ?? "#fff", fontFamily: item.fontFamily }}>
+      <div
+        className="overflow-hidden whitespace-pre-wrap"
+        style={{
+          width: item.w, height: item.h, transform: `scale(${width / Math.max(1, item.w)})`, transformOrigin: "top left",
+          padding: item.padding ?? 12, fontSize: item.fontSize ?? 18, lineHeight: item.lineHeight ?? 1.2,
+          background: item.bg && item.bg !== "transparent" ? item.bg : "rgba(0,0,0,0.55)", color: item.color ?? "#fff", fontFamily: item.fontFamily,
+        }}
+      >
         {item.text}
       </div>
     );

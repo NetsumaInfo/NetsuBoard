@@ -5,7 +5,8 @@
 
 import { create } from "zustand";
 import { useBoard } from "../useReferenceBoard";
-import { displaySrc, type BoardView } from "../referenceShared";
+import { displaySrc, isCoreFileRef, type BoardView } from "../referenceShared";
+import { nr } from "@/lib/bridge";
 import {
   CLIP_ASPECT, addToShot, animatedIds, cameraAt, clipDuration, fitToDuration, neighbourShotStart, presentAt, shotEnd, shotIndexAt, viewForRect,
   type ClipData, type ClipRect,
@@ -340,6 +341,15 @@ function musicSrc(ref: string): string {
   return displaySrc("image", ref);
 }
 
+// Address the page can read the track's bytes from (to decode it): the core's media route for a
+// file on disk, which answers the app's own origin; otherwise the address it plays from.
+function musicBytesSrc(ref: string): string {
+  if (isCoreFileRef(ref)) {
+    try { return nr.mediaUrl(ref); } catch { /* no core: the display address */ }
+  }
+  return musicSrc(ref);
+}
+
 function loadMusic(clip: ClipData | null) {
   const ref = clip?.music?.ref ?? "";
   if (ref === audioRef) return;
@@ -367,7 +377,8 @@ let detected: { ref: string; beats: number[]; bpm: number | null } | null = null
 async function analyseMusic(ref: string) {
   set({ analysing: true });
   try {
-    const res = await fetch(musicSrc(ref));
+    // Not from the HTTP cache: an answer kept from before the core granted the read would be refused.
+    const res = await fetch(musicBytesSrc(ref), { cache: "reload" });
     const buf = await res.arrayBuffer();
     const ctx = new AudioContext();
     const decoded = await ctx.decodeAudioData(buf);

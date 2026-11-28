@@ -30,4 +30,16 @@ function controlRequestAllowed(headers) {
   return LOOPBACK_HOSTS.has(hostName(headers)) && rendererOriginAllowed(headers.origin);
 }
 
-module.exports = { controlRequestAllowed, rendererOriginAllowed };
+// Headers that let the app's own page read a local file it asked for (decode a music track, paint a
+// video frame into a canvas for an export). Only the renderer origins the control plane trusts get
+// them: a third-party page still cannot read a response.
+function mediaCorsHeaders(origin) {
+  if (!origin || !rendererOriginAllowed(origin)) return null;
+  return {
+    'Access-Control-Allow-Origin': String(origin),
+    'Access-Control-Expose-Headers': 'Content-Range, Accept-Ranges, Content-Length, ETag',
+    Vary: 'Origin',
+  };
+}
+
+module.exports = { controlRequestAllowed, rendererOriginAllowed, mediaCorsHeaders };

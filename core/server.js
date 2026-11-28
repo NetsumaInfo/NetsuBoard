@@ -31,7 +31,7 @@ const { killSidecars } = require("./sidecars");
 const { ffBin, NR_HOME } = require("./config");
 const { getCapabilities } = require("./export/capabilities");
 const { refreshYtDlpForAppVersion } = require("./ytdlpUpdate");
-const { controlRequestAllowed } = require('./httpSecurity');
+const { controlRequestAllowed, mediaCorsHeaders } = require('./httpSecurity');
 
 const HOST = "127.0.0.1";
 // Port IMPOSÉ par la coquille Tauri (elle en choisit un libre et le sert au renderer via
@@ -77,6 +77,11 @@ const server = http.createServer((req, res) => {
     res.writeHead(200, { "Content-Type": "application/json" })
       .end(JSON.stringify({ ok: true, app: "netsuboard", port: activePort, channels: rpc.channels.length }));
     return;
+  }
+  // The app's page reads its media back (music decoding, export frames); see mediaCorsHeaders.
+  if (u.pathname === "/media" || u.pathname === "/stream") {
+    const cors = mediaCorsHeaders(req.headers.origin);
+    if (cors) for (const [k, val] of Object.entries(cors)) res.setHeader(k, val);
   }
   if (u.pathname === "/media") {
     if (mediaGuard(req, res, u)) return;

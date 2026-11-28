@@ -8,7 +8,7 @@ import type { BoardItem } from "../referenceShared";
 import { clipDuration, formatTime, rulerStep, type ClipData } from "./clipModel";
 import { useClipPlayer } from "./clipPlayer";
 
-export const LABEL_W = 108;
+export const LABEL_W = 124;
 
 export function TipButton({ label, onClick, active, disabled, children, className }: {
   label: string; onClick: () => void; active?: boolean; disabled?: boolean; children: ReactNode; className?: string;

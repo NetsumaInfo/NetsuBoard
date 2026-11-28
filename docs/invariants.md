@@ -19,6 +19,7 @@ Rules that break correctness when violated. Each one already fixed a real bug. L
 - **YouTube plays through a plain `<video>`, not the embedded player.** The embedded player repaints its chrome on every seek and pause, which flashed on each loop; no `playerVars` removes it. `core/ytstream.js` resolves the stream with `yt-dlp` and relays it on `/ytstream?id=`, so the board reads it like any local video. The relay renews the URL itself on a 403 (YouTube URLs expire), which is what keeps `/ytstream?id=` a stable, persistable source.
 - **The relayed format is capped**: `protocol^=https`, `avc1` preferred, 1080p maximum. WebView2 has no native HLS, so a manifest-only format is a dead `<video>`; a 4K VP9/AV1 stream falls back to software decoding, likewise dead. The same cap applies to downloads (`core/extract.js`). Locked by `test/ytstream.test.cjs`.
 - **Never reach inside the YouTube iframe** the way AnimRef does (`contentDocument`, `--disable-site-isolation-trials`): those flags are process-wide, and `/media` + `/stream` serve arbitrary disk files relying on the browser's same-origin refusal.
+- **`/media` and `/stream` are readable by the app's own page only** (`mediaCorsHeaders` in `core/httpSecurity.js`): the Tauri origin or a loopback renderer gets `Access-Control-Allow-Origin` set to itself, so the page can decode a music track (Animatic beats) and paint a video frame into a canvas (Animatic export); any other origin gets no CORS header and the browser refuses it the response. Never `*`.
 
 ## Video preview = short HEVC proxy, hardware encoded
 

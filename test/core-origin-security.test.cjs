@@ -12,3 +12,11 @@ test('the loopback control plane accepts only native or loopback renderer origin
   assert.equal(controlRequestAllowed({ host: '127.0.0.1:8760', origin: 'https://evil.example' }), false);
   assert.equal(rendererOriginAllowed('null'), false);
 });
+
+test('media responses are readable by the app page only', () => {
+  const { mediaCorsHeaders } = require('../core/httpSecurity');
+  assert.equal(mediaCorsHeaders('http://tauri.localhost')['Access-Control-Allow-Origin'], 'http://tauri.localhost');
+  assert.equal(mediaCorsHeaders('http://localhost:1430')['Access-Control-Allow-Origin'], 'http://localhost:1430');
+  assert.equal(mediaCorsHeaders('https://evil.example'), null);
+  assert.equal(mediaCorsHeaders(undefined), null);
+});

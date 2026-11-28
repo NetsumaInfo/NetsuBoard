@@ -116,11 +116,26 @@ export function beatGrid(env: Float32Array, period: number, sampleRate: number):
   return beats;
 }
 
+// Tempo from the spacing of the beats (least-squares slope of their times). The lag found by
+// autocorrelation is a whole number of frames, which rounds the tempo (120 BPM read as 117); the
+// beats sit on the onsets themselves, so their spacing is the finer measure.
+export function tempoFromBeats(beats: number[]): number | null {
+  const n = beats.length;
+  if (n < 4) return null;
+  const mx = (n - 1) / 2;
+  const my = beats.reduce((a, b) => a + b, 0) / n;
+  let num = 0, den = 0;
+  beats.forEach((b, i) => { num += (i - mx) * (b - my); den += (i - mx) * (i - mx); });
+  const slope = den > 0 ? num / den : 0;
+  return slope > 0 ? Math.round((60 / slope) * 10) / 10 : null;
+}
+
 export function analyse(samples: Float32Array, sampleRate: number, buckets = 2000): Analysis {
   const peaks = computePeaks(samples, buckets);
   const env = onsetEnvelope(samples);
   const period = estimatePeriod(env, sampleRate);
   if (!period) return { peaks, beats: [], bpm: null };
-  const bpm = Math.round((60 / (period * (HOP / sampleRate))) * 10) / 10;
-  return { peaks, beats: beatGrid(env, period, sampleRate), bpm };
+  const beats = beatGrid(env, period, sampleRate);
+  const bpm = tempoFromBeats(beats) ?? Math.round((60 / (period * (HOP / sampleRate))) * 10) / 10;
+  return { peaks, beats, bpm };
 }

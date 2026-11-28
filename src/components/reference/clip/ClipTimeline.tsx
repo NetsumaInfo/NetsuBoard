@@ -462,7 +462,7 @@ export function ClipTimeline() {
               <div className="relative h-12 cursor-text" onPointerDown={seekFrom}>
                 <Waveform clip={clip} width={width} scroller={scrollRef} />
                 {clip.music ? (
-                  <span className="pointer-events-none absolute left-2 top-1 max-w-[50%] truncate text-[10px] text-muted-foreground">{clip.music.name}</span>
+                  <span className="pointer-events-none absolute left-2 top-1 max-w-[50%] truncate rounded bg-[var(--color-surface)]/85 px-1 text-[10px] text-muted-foreground">{clip.music.name}</span>
                 ) : !readonly && (
                   <Button
                     size="sm" variant="ghost" className="absolute left-2 top-1/2 -translate-y-1/2 gap-1.5 text-muted-foreground"
