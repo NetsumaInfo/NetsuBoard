@@ -5,8 +5,12 @@
 //
 // It speaks MCP (JSON-RPC 2.0, one message per line) on stdin/stdout and forwards every tool call
 // to the running core (`agent:call`), which hands it to the board window. The tools are declared
-// here; they are carried out in src/components/reference/agentTools.ts. No dependency: the
-// protocol subset a tool server needs is four methods.
+// here; they are carried out in src/components/reference/agentTools.ts. No dependency outside code
+// mode: the protocol subset a tool server needs is four methods.
+//
+// With `--code` it lists two tools instead, netsu_code and netsu_api: the agent writes scripts that
+// call the board's tools, and only what a script returns reaches it (core/codeMode). Both modes end
+// in the same `callBoard`.
 //
 // The core's port and session secret are read from NR_HOME/agent-endpoint.json on every call, so
 // the server keeps working across app restarts without being relaunched.
@@ -323,6 +327,36 @@ function toContent(answer) {
   return { content, isError: !answer.ok };
 }
 
+// ── Code mode ───────────────────────────────────────────────────────────────
+// The board folds the edits of one script into one undo step: it tells them by SCRIPT_KEY, which
+// travels among the arguments and is taken out by runAgentTool.
+const SCRIPT_KEY = "__script";
+const CODE_RULES = [
+  "All the edits of one script are a single undo step for the user. They stay when the script fails halfway: send edits that must all succeed or none as one nr.batch({ops: [{tool, args}]}) (100 ops at most).",
+];
+
+function createBoardCodeMode(call = callBoard) {
+  // Required here: classic mode never needs the sandbox and its packages.
+  const { createCodeMode } = require("./codeMode");
+  return createCodeMode({
+    app: "NetsuBoard",
+    rules: CODE_RULES,
+    listTools: () => TOOL_DEFS,
+    callTool: async (name, args, { script }) => {
+      const answer = await call(name, { ...args, [SCRIPT_KEY]: script });
+      if (!answer.ok) return { ok: false, error: answer.error };
+      const { result, image } = answer;
+      const out = result && typeof result === "object" && !Array.isArray(result) ? { ...result } : { value: result ?? null };
+      // Only the picture of this answer may be attached, never a path found in the board's data.
+      delete out.__images;
+      delete out.__files;
+      return image?.data ? { ...out, __images: [{ data: image.data, mimeType: image.mimeType || "image/png" }] } : out;
+    },
+  });
+}
+
+let codeMode = null;
+
 // ── JSON-RPC over stdio ─────────────────────────────────────────────────────
 function send(msg) {
   process.stdout.write(`${JSON.stringify({ jsonrpc: "2.0", ...msg })}\n`);
@@ -337,18 +371,22 @@ async function handle(msg) {
       return reply({
         protocolVersion: typeof params?.protocolVersion === "string" ? params.protocolVersion : PROTOCOL,
         capabilities: { tools: { listChanged: false } },
-        serverInfo: { name: "netsuboard", version: "1.0.0" },
-        instructions: INSTRUCTIONS,
+        serverInfo: { name: codeMode ? "netsuboard-code" : "netsuboard", version: "1.0.0" },
+        instructions: codeMode ? `${codeMode.instructions} ${CODE_RULES.join(" ")} ${INSTRUCTIONS}` : INSTRUCTIONS,
       });
     case "ping":
       return reply({});
     case "tools/list":
-      return reply({ tools: TOOL_DEFS });
+      return reply({ tools: codeMode ? await codeMode.listTools() : TOOL_DEFS });
     case "tools/call": {
       const name = params?.name;
+      if (codeMode) return reply(await codeMode.callTool(name, params?.arguments || {}, id));
       if (!TOOL_NAMES.has(name)) return fail(-32602, `Unknown tool: ${name}`);
       return reply(toContent(await callBoard(name, params?.arguments || {})));
     }
+    case "notifications/cancelled":
+      codeMode?.cancelRequest(params?.requestId);
+      return undefined;
     default:
       if (method?.startsWith("notifications/")) return undefined;
       return fail(-32601, `Method not found: ${method}`);
@@ -356,6 +394,7 @@ async function handle(msg) {
 }
 
 if (require.main === module) {
+  if (process.argv.includes("--code")) codeMode = createBoardCodeMode();
   let buffer = "";
   let inFlight = 0;
   let ended = false;
@@ -386,4 +425,4 @@ if (require.main === module) {
   process.stdin.on("end", () => { ended = true; settle(); });
 }
 
-module.exports = { TOOL_DEFS, handle, toContent };
+module.exports = { TOOL_DEFS, handle, toContent, createBoardCodeMode, SCRIPT_KEY };

@@ -469,6 +469,17 @@
     "off": "Off. No agent can touch the board.",
     "waiting": "On. Waiting for an agent.",
     "lastCall": "Last action at {{time}}",
+    "mode": "Connection mode",
+    "modes": {
+      "tools": "Tools",
+      "code": "Code",
+      "both": "Both"
+    },
+    "modeHints": {
+      "tools": "One tool per action. Suits every model.",
+      "code": "The agent writes small isolated scripts that chain actions and return only the useful result. Uses far fewer tokens, but needs a capable model. Allowing “netsu_code” allows every board action.",
+      "both": "Two servers: the agent chooses depending on the task."
+    },
     "howto": "Run one of these commands once, in a terminal, to connect your agent:",
     "otherClients": "Other MCP clients",
     "copy": "Copy",

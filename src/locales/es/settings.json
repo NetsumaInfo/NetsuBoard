@@ -469,6 +469,17 @@
     "off": "Desactivado. Ningún agente puede tocar el tablero.",
     "waiting": "Activado. Esperando a un agente.",
     "lastCall": "Última acción a las {{time}}",
+    "mode": "Modo de conexión",
+    "modes": {
+      "tools": "Herramientas",
+      "code": "Código",
+      "both": "Ambos"
+    },
+    "modeHints": {
+      "tools": "Una herramienta por acción. Apto para todos los modelos.",
+      "code": "El agente escribe pequeños scripts aislados que encadenan acciones y solo devuelven el resultado útil. Gasta muchos menos tokens, pero necesita un buen modelo. Autorizar «netsu_code» autoriza todas las acciones del tablero.",
+      "both": "Dos servidores: el agente elige según la tarea."
+    },
     "howto": "Ejecuta uno de estos comandos una vez, en una terminal, para conectar tu agente:",
     "otherClients": "Otros clientes MCP",
     "copy": "Copiar",

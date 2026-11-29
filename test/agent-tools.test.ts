@@ -601,6 +601,138 @@ describe("agent arranging inside a frame", () => {
   });
 });
 
+describe("edits of one code mode script", () => {
+  const item = (id: string) => useBoard.getState().items.find((it) => it.id === id)!;
+  const depth = () => useBoard.getState().past.length;
+  const move = (id: string, script?: string) => run("move_items", { ids: [id], dx: 10, ...(script ? { __script: script } : {}) });
+
+  it("are one undo step, reads and parallel calls included", async () => {
+    await tick();
+    const before = depth();
+    await move("a", "s1");
+    await run("list_items", { __script: "s1" });
+    await Promise.all(["a", "b", "c", "a"].map((id) => move(id, "s1")));
+    const added = await run("add_text", { text: "One", x: 1000, y: 0, __script: "s1" });
+    expect(added.ok).toBe(true);
+    await tick();
+    expect(depth()).toBe(before + 1);
+    expect(item("a").x).toBe(30);
+    useBoard.getState().undo();
+    expect(item("a").x).toBe(0);
+    expect(useBoard.getState().items.map((it) => it.id)).toEqual(["a", "b", "c"]);
+    useBoard.getState().redo();
+    expect(item("a").x).toBe(30);
+  });
+
+  it("never swallow an edit the user makes in between", async () => {
+    await tick();
+    const before = depth();
+    await move("a", "s2");
+    await move("a", "s2");
+    useBoard.getState().updateItem("b", { x: 777 });
+    await tick();
+    await move("a", "s2");
+    await move("a", "s2");
+    await tick();
+    expect(depth()).toBe(before + 3);
+    useBoard.getState().undo();
+    expect([item("a").x, item("b").x]).toEqual([20, 777]);
+    useBoard.getState().undo();
+    expect(item("a").x).toBe(20);
+    expect(item("b").x).not.toBe(777);
+    useBoard.getState().undo();
+    expect(item("a").x).toBe(0);
+  });
+
+  it("start a new step after the user undoes them, for another script, and stay apart from classic calls", async () => {
+    await tick();
+    const before = depth();
+    await move("a", "s3");
+    useBoard.getState().undo();
+    await move("a", "s3");
+    await tick();
+    expect([depth(), item("a").x]).toEqual([before + 1, 10]);
+    await move("a", "s4");
+    await move("a");
+    await move("a");
+    await tick();
+    expect(depth()).toBe(before + 4);
+  });
+
+  // Restoring a checkpoint twice puts the very same snapshot in the history twice.
+  const sameSnapshotTwice = async () => {
+    await run("checkpoint", { action: "save", name: "twice" });
+    await move("a");
+    await run("checkpoint", { action: "restore", name: "twice" });
+    await move("b");
+    await run("checkpoint", { action: "restore", name: "twice" });
+    await run("checkpoint", { action: "drop", name: "twice" });
+    await tick();
+  };
+
+  it("leave the history alone when they only read", async () => {
+    await sameSnapshotTwice();
+    const past = [...useBoard.getState().past];
+    await run("list_items", { __script: "s6" });
+    await run("batch", { ops: [{ tool: "list_items", args: {} }] });
+    await run("batch", { ops: [{ tool: "nope" }] });
+    await tick();
+    expect(useBoard.getState().past).toEqual(past);
+    await move("a", "s6");
+    await tick();
+    expect(depth()).toBe(past.length + 1);
+  });
+
+  it("never join an edit the user made after undoing them", async () => {
+    await tick();
+    const before = depth();
+    await move("a", "s7");
+    useBoard.getState().undo();
+    useBoard.getState().updateItem("b", { x: 777 });
+    await tick();
+    await move("c", "s7");
+    await tick();
+    expect(depth()).toBe(before + 2);
+    const c = item("c").x;
+    useBoard.getState().undo();
+    expect([item("b").x, item("c").x]).toEqual([777, c - 10]);
+  });
+
+  it("stay one step when the history is full", async () => {
+    for (let i = 0; i < 105; i += 1) await move("b");
+    await tick();
+    const full = depth();
+    const x = item("a").x;
+    await move("a", "s8");
+    await move("a", "s8");
+    await move("a", "s8");
+    await tick();
+    expect(depth()).toBe(full);
+    const oldest = useBoard.getState().past[0];
+    await run("batch", { __script: "s8", ops: Array.from({ length: 90 }, () => ({ tool: "move_items", args: { ids: ["a"], dx: 1 } })) });
+    await tick();
+    expect(useBoard.getState().past[0]).toBe(oldest);
+    expect(depth()).toBe(full);
+    useBoard.getState().undo();
+    expect(item("a").x).toBe(x);
+    expect(depth()).toBe(full - 1);
+  });
+
+  it("keep earlier edits when a later batch fails, still as one step", async () => {
+    await tick();
+    const before = depth();
+    await move("a", "s5");
+    const res = await run("batch", { __script: "s5", ops: [{ tool: "move_items", args: { ids: ["b"], dx: 5 } }, { tool: "nope" }] });
+    expect(res.ok).toBe(false);
+    await move("c", "s5");
+    await tick();
+    expect(depth()).toBe(before + 1);
+    expect(item("a").x).toBe(10);
+    useBoard.getState().undo();
+    expect(item("a").x).toBe(0);
+  });
+});
+
 describe("agent batch and checkpoints", () => {
   const items = () => useBoard.getState().items;
   const item = (id: string) => items().find((it) => it.id === id)!;

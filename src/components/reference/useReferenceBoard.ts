@@ -235,7 +235,7 @@ const INITIAL_VIEW: BoardView = { tx: 0, ty: 0, scale: 1 };
 // Vit HORS du store (état de coalescing, ne doit jamais déclencher de re-render).
 // Une entrée = un snapshot du tableau `items` (immutable : chaque mutateur recrée le tableau,
 // l'ancienne référence reste un instantané valide → partage structurel, coût quasi nul).
-const HISTORY_MAX = 100;
+export const HISTORY_MAX = 100;
 let pendingPast: BoardItem[] | null = null; // snapshot d'`items` capturé au DÉBUT d'une rafale
 let burstTag: string | null = null;         // tag de la rafale en cours (coalescing)
 let flushQueued = false;                    // un flush micro-tâche est-il programmé

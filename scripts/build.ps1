@@ -95,6 +95,18 @@ Copy-Item -Recurse -Force (Join-Path $root 'core\*') $stageCore
 Get-ChildItem -Path $stageCore -Recurse -Filter 'nr.config.json' | Remove-Item -Force -ErrorAction SilentlyContinue
 Get-ChildItem -Path $stageCore -Recurse -Directory -Filter '__pycache__' |
   Remove-Item -Recurse -Force -ErrorAction SilentlyContinue
+# Dependances npm du core (bac a sable du mode code MCP). Le core n'en a pas d'autre : elles sont
+# copiees une a une, licences comprises, la ou son require() les cherche dans l'installation.
+foreach ($package in @('quickjs-emscripten-core', '@jitl/quickjs-wasmfile-release-sync', '@jitl/quickjs-ffi-types')) {
+  $source = Join-Path $root "node_modules/$package"
+  if (-not (Test-Path (Join-Path $source 'package.json'))) { throw "dependance du core absente : $package (lancer npm ci)" }
+  $target = Join-Path $stageCore "node_modules/$package"
+  New-Item -ItemType Directory -Force -Path (Split-Path $target) | Out-Null
+  Copy-Item -Recurse -Force $source $target
+}
+# Preuve par l'execution, avec le node.exe livre et depuis l'arbre stage.
+& (Join-Path $res 'bin\node.exe') (Join-Path $stageCore 'codeMode\selfcheck.js')
+if ($LASTEXITCODE -ne 0) { throw 'le bac a sable du mode code ne demarre pas depuis les ressources stagees' }
 # Aucun stage python/ : NetsuBoard n'embarque aucun sidecar ML. Son runtime tient en ffmpeg, les
 # shaders GLSL et yt-dlp.exe, tous provisionnes par setup.ps1.
 # setup.ps1 : provisionnement 1er lancement. Reecrit en UTF-8 AVEC BOM : Windows PowerShell 5.1

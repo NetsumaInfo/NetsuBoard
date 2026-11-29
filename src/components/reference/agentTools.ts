@@ -8,7 +8,7 @@
 import type { AgentAnswer } from "@/lib/bridge";
 import { nr } from "@/lib/bridge";
 import type { BoardHandle } from "./ReferenceBoard";
-import { useBoard, type ResetKind } from "./useReferenceBoard";
+import { HISTORY_MAX, useBoard, type ResetKind } from "./useReferenceBoard";
 import type { useScenePersistence } from "./useScenePersistence";
 import type { useProjectActions } from "./useProjectActions";
 import { boundsOf, rotatedBBox, type ArrangeMode, type NormalizeMode } from "./boardArrange";
@@ -526,22 +526,72 @@ function fitTexts(ids: string[]): string[] {
 async function oneUndoStep<T>(run: () => Promise<T>): Promise<T> {
   await sleep(0);
   const base = st().items;
-  const fold = async () => {
-    await sleep(0);
-    const i = st().past.lastIndexOf(base);
-    if (i >= 0 && i < st().past.length - 1) useBoard.setState({ past: st().past.slice(0, i + 1) });
-    return i >= 0;
-  };
+  const before = st().past;
   try {
     const out = await run();
-    await fold();
+    await sleep(0);
+    foldHistory(before, base);
     return out;
   } catch (e) {
-    if (await fold()) st().undo();
+    await sleep(0);
+    if (foldHistory(before, base)) st().undo();
     else if (st().items !== base) useBoard.setState({ items: base, dirty: true });
     useBoard.setState({ future: [] });
     throw e;
   }
+}
+
+// Folds what the history gained since `before` (when the items were `base`) into its first new entry
+// or, with `join`, into the last entry of `before`. Returns whether there was anything new. New
+// entries are told by their place, never by their snapshot: the same one can be there twice (a
+// checkpoint restored twice), and folding back to the older one would destroy the user's own steps.
+function foldHistory(before: BoardItem[][], base: BoardItem[], join = false): boolean {
+  const { past } = st();
+  if (past === before) return false;
+  // A full history drops its oldest entries to make room: what is left of `before` starts at `dropped`.
+  let dropped = 0;
+  while (dropped < before.length && !before.slice(dropped).every((snap, n) => past[n] === snap)) dropped += 1;
+  // Entries missing from a history that is not full: an undo moved it, or another board was opened.
+  if (dropped && past.length < HISTORY_MAX) return false;
+  const kept = before.length - dropped;
+  if (past.length <= kept) return false;
+  // The entries dropped meanwhile come back: they made room for steps that no longer exist.
+  if (join && before.length) useBoard.setState({ past: before });
+  else if (past.length > kept + 1) {
+    const first = kept || past.length < HISTORY_MAX ? past[kept] : base;
+    useBoard.setState({ past: [...before, first].slice(-HISTORY_MAX) });
+  }
+  return true;
+}
+
+// Code mode (core/mcp.js --code): the calls of one script share an undo step, so that a script that
+// edits in a loop is still undone at once. A call goes on with the script's step only while that step
+// is the last one: an edit the user makes in between is kept apart, and starts another.
+const SCRIPT_KEY = "__script";
+// Every push, undo and redo makes a new `past` array: the same array means nothing happened since.
+let scriptStep: { script: string; past: BoardItem[][] } | null = null;
+let scriptQueue: Promise<unknown> = Promise.resolve();
+
+function inScriptStep<T>(script: string, run: () => Promise<T>): Promise<T> {
+  const turn = async () => {
+    await sleep(0);
+    const before = st().past;
+    const base = st().items;
+    const join = scriptStep?.script === script && scriptStep.past === before;
+    try {
+      return await run();
+    } finally {
+      await sleep(0);
+      const { past } = st();
+      if (foldHistory(before, base, join)) scriptStep = { script, past: st().past };
+      // A failed batch undid its own edits: same steps, in a new array.
+      else if (join && past.length === before.length && past.every((snap, n) => snap === before[n])) scriptStep = { script, past };
+    }
+  };
+  // A script may call in parallel: two calls at once could not tell their undo entries apart.
+  const result = scriptQueue.then(turn, turn);
+  scriptQueue = result.catch(() => undefined);
+  return result;
 }
 
 // In-memory board snapshots (items + parked folder levels + drawing, which is an item), per open board.
@@ -1634,7 +1684,9 @@ export async function runAgentTool(tool: string, args: Args, ctx: AgentContext):
   const fn = TOOLS[tool];
   if (!fn) return { ok: false, error: `Unknown tool ${tool}.` };
   try {
-    const result = (await fn(args ?? {}, ctx)) as Record<string, unknown> | undefined;
+    const { [SCRIPT_KEY]: script, ...given } = args ?? {};
+    const run = async () => (await fn(given, ctx)) as Record<string, unknown> | undefined;
+    const result = typeof script === "string" ? await inScriptStep(script, run) : await run();
     const image = result && typeof result === "object" ? (result.__image as AgentAnswer["image"]) : undefined;
     if (image) delete result!.__image;
     return { ok: true, result, image };

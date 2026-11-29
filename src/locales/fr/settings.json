@@ -469,6 +469,17 @@
     "off": "Désactivé. Aucun agent ne peut toucher au board.",
     "waiting": "Activé. En attente d’un agent.",
     "lastCall": "Dernière action à {{time}}",
+    "mode": "Mode de connexion",
+    "modes": {
+      "tools": "Outils",
+      "code": "Code",
+      "both": "Les deux"
+    },
+    "modeHints": {
+      "tools": "Un outil par action. Convient à tous les modèles.",
+      "code": "L’agent écrit de petits scripts isolés qui enchaînent les actions et ne lui renvoient que le résultat utile. Consomme beaucoup moins de tokens, mais demande un bon modèle. Autoriser « netsu_code » autorise toutes les actions du board.",
+      "both": "Deux serveurs : l’agent choisit selon la tâche."
+    },
     "howto": "Lancez une de ces commandes une fois, dans un terminal, pour brancher votre agent :",
     "otherClients": "Autres clients MCP",
     "copy": "Copier",

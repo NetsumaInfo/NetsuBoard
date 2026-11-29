@@ -469,6 +469,17 @@
     "off": "Aus. Kein Agent kann das Board ändern.",
     "waiting": "An. Warte auf einen Agenten.",
     "lastCall": "Letzte Aktion um {{time}}",
+    "mode": "Verbindungsmodus",
+    "modes": {
+      "tools": "Werkzeuge",
+      "code": "Code",
+      "both": "Beides"
+    },
+    "modeHints": {
+      "tools": "Ein Werkzeug pro Aktion. Für alle Modelle geeignet.",
+      "code": "Der Agent schreibt kleine isolierte Skripte, die Aktionen verketten und nur das nützliche Ergebnis zurückgeben. Braucht deutlich weniger Tokens, setzt aber ein gutes Modell voraus. Wer „netsu_code“ erlaubt, erlaubt alle Aktionen im Board.",
+      "both": "Zwei Server: Der Agent wählt je nach Aufgabe."
+    },
     "howto": "Führe einen dieser Befehle einmal in einem Terminal aus, um deinen Agenten zu verbinden:",
     "otherClients": "Andere MCP-Clients",
     "copy": "Kopieren",
