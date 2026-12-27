@@ -462,6 +462,8 @@ export function ReferenceHome({
       // action d'ouverture, on le dit, plutôt que de laisser l'accueil immobile.
       logError("board:home", `.netsu dropped but not opened: ${projectFile.name} (path: ${projectPath || "unresolved"})`);
       useBoard.getState().setNotice({ kind: "error", text: t("notice.dropProjectFailed", { name: projectFile.name }) });
+      // The system picker hands over the path itself: the project can still be opened right away.
+      if (!projectPath) onOpenProject?.();
       return;
     }
     const files = dropped.filter(

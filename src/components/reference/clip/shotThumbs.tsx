@@ -5,6 +5,7 @@
 import { useEffect, useState } from "react";
 import type { BoardItem } from "../referenceShared";
 import { renderBoardCanvas } from "../boardRender";
+import { sceneAt } from "./clipDrawings";
 import { cameraAt, presentAt, shotEnd, type ClipData } from "./clipModel";
 
 const cache = new Map<string, string>();
@@ -14,11 +15,11 @@ function signature(clip: ClipData, index: number, items: BoardItem[]) {
   const s = clip.shots[index];
   const mid = (s.start + shotEnd(clip, index)) / 2;
   const present = presentAt(clip, mid);
-  const shown = items.filter((it) => present.has(it.id));
+  const shown = sceneAt(items, present);
   const cam = cameraAt(clip, mid);
   const key = JSON.stringify([
     Math.round(cam.x), Math.round(cam.y), Math.round(cam.w),
-    shown.map((it) => [it.id, Math.round(it.x), Math.round(it.y), Math.round(it.w), Math.round(it.h), it.src, it.text, it.opacity, it.z]),
+    shown.map((it) => [it.id, Math.round(it.x), Math.round(it.y), Math.round(it.w), Math.round(it.h), it.src, it.text, it.opacity, it.z, it.shapes]),
   ]);
   return { key, shown, cam };
 }
@@ -37,7 +38,7 @@ export function useShotThumb(clip: ClipData | null, index: number, items: BoardI
       queue = queue.then(async () => {
         if (!alive) return;
         try {
-          const canvas = await renderBoardCanvas(sig.shown, { rect: sig.cam, width, background, shapes: false });
+          const canvas = await renderBoardCanvas(sig.shown, { rect: sig.cam, width, background, shapes: true });
           const data = canvas.toDataURL("image/jpeg", 0.75);
           cache.set(key, data);
           if (cache.size > 300) cache.delete(cache.keys().next().value!);

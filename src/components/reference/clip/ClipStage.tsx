@@ -10,6 +10,7 @@ import type { BoardItem } from "../referenceShared";
 import { CLIP_ASPECT, cameraAt, clipDuration, patchShot, shotIndexAt, type ClipData, type ClipRect, type PinCorner } from "./clipModel";
 import { openClipId, openClipRaw, readClip } from "./clipSelectors";
 import { seek, useClipPlayer } from "./clipPlayer";
+import { NOTE_BAND, noteAt, noteTitle } from "./noteBand";
 
 function useOpenClip(): { id: string | null; clip: ClipData | null } {
   const id = useBoard((s) => openClipId(s));
@@ -163,11 +164,36 @@ function Letterbox() {
       onWheel={(e) => e.stopPropagation()}
       onContextMenu={(e) => e.preventDefault()}
     >
+      <PresentNote frame={frame} />
       <PresentProgress frame={frame} visible={awake} />
       <div className={bar} style={{ left: 0, top: 0, width: size.w, height: frame.y }} />
       <div className={bar} style={{ left: 0, top: frame.y + frame.h, width: size.w, height: Math.max(0, size.h - frame.y - frame.h) }} />
       <div className={bar} style={{ left: 0, top: frame.y, width: frame.x, height: frame.h }} />
       <div className={bar} style={{ left: frame.x + frame.w, top: frame.y, width: Math.max(0, size.w - frame.x - frame.w), height: frame.h }} />
+    </div>
+  );
+}
+
+// The note of the shot on screen, as the video export paints it (noteBand.ts).
+function PresentNote({ frame }: { frame: { x: number; y: number; w: number; h: number } }) {
+  const { clip } = useOpenClip();
+  // The shot, not the time: the note renders once per shot.
+  const index = useClipPlayer((s) => (clip ? shotIndexAt(clip, s.time) : 0));
+  const n = clip && noteAt(clip, clip.shots[index]?.start ?? 0);
+  if (!n || !frame.h) return null;
+  const b = NOTE_BAND;
+  const pad = b.pad * frame.h;
+  return (
+    <div className="pointer-events-none absolute" style={{ left: frame.x, top: frame.y, width: frame.w, height: frame.h }}>
+      <div className="absolute inset-x-0 bottom-0" style={{ padding: `${pad / 2}px ${pad}px`, background: b.bg, fontFamily: b.font, lineHeight: b.line }}>
+        <div className="truncate font-semibold" style={{ fontSize: b.title * frame.h, color: b.titleColor }}>{noteTitle(n)}</div>
+        <div
+          className="overflow-hidden whitespace-pre-line"
+          style={{ fontSize: b.text * frame.h, color: b.textColor, display: "-webkit-box", WebkitBoxOrient: "vertical", WebkitLineClamp: b.maxLines }}
+        >
+          {n.note}
+        </div>
+      </div>
     </div>
   );
 }

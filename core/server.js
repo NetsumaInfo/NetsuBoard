@@ -80,6 +80,9 @@ const server = http.createServer((req, res) => {
   }
   // The app's page reads its media back (music decoding, export frames); see mediaCorsHeaders.
   if (u.pathname === "/media" || u.pathname === "/stream") {
+    // On every answer, also to a tile that sends no Origin: without it the browser would hand the
+    // tile's cached copy, which grants nothing, to the export reading the same file.
+    res.setHeader("Vary", "Origin");
     const cors = mediaCorsHeaders(req.headers.origin);
     if (cors) for (const [k, val] of Object.entries(cors)) res.setHeader(k, val);
   }

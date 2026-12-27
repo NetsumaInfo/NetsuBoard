@@ -126,7 +126,11 @@ let pathBridge: Promise<boolean> | null = null;
 async function ensurePathBridge(): Promise<boolean> {
   if (!pathBridge) {
     pathBridge = (async () => {
-      if (!isTauri || !webview2()?.postMessageWithAdditionalObjects) return false;
+      if (!isTauri) return false;
+      if (!webview2()?.postMessageWithAdditionalObjects) {
+        logError("file-paths", "WebView2 cannot hand files over");
+        return false;
+      }
       const [{ listen }, { invoke }, { getCurrentWindow }] = await Promise.all([
         import("@tauri-apps/api/event"),
         import("@tauri-apps/api/core"),
@@ -140,11 +144,14 @@ async function ensurePathBridge(): Promise<boolean> {
         const done = pathWaiters.get(e.payload.id);
         if (done) { pathWaiters.delete(e.payload.id); done(e.payload.paths || []); }
       });
-      return (await invoke<boolean>("nr_attach_file_paths", { label: getCurrentWindow().label })) === true;
+      const attached = (await invoke<boolean>("nr_attach_file_paths", { label: getCurrentWindow().label })) === true;
+      if (!attached) logError("file-paths", "the shell refused to attach");
+      return attached;
     })().then((ok) => {
       if (!ok) pathBridge = null;
       return ok;
-    }).catch(() => {
+    }).catch((e) => {
+      logError("file-paths", `attach failed: ${String(e)}`);
       pathBridge = null;
       return false;
     });
@@ -161,11 +168,16 @@ async function resolveFilePaths(files: File[]): Promise<string[]> {
   return new Promise<string[]>((resolve) => {
     // Runtime WebView2 trop ancien (< 1.0.1587) ou objet refusé : on rend des chemins vides plutôt
     // que de laisser l'appelant suspendu — l'import par sélecteur natif reste la voie de repli.
-    const timer = setTimeout(() => { pathWaiters.delete(id); resolve(blank); }, 4000);
+    const timer = setTimeout(() => {
+      logError("file-paths", "no answer from the shell after 4 s");
+      pathWaiters.delete(id);
+      resolve(blank);
+    }, 4000);
     pathWaiters.set(id, (paths) => { clearTimeout(timer); resolve(paths.length === files.length ? paths : blank); });
     try {
       wv.postMessageWithAdditionalObjects!({ __nrFiles: id }, files);
-    } catch {
+    } catch (e) {
+      logError("file-paths", `file refused: ${String(e)}`);
       clearTimeout(timer);
       pathWaiters.delete(id);
       resolve(blank);

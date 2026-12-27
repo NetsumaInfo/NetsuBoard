@@ -1,6 +1,7 @@
 // Animatic → MP4. Every frame is painted here, the way Present shows it: the camera framing at that
 // time, the items present with their appearance (fade, zoom, slide), the videos at the frame they
-// play, the pinned Long items on top. Frames go to the core as JPEG, which encodes them with the
+// play, the drawings, the pinned Long items and the shot note on top. Frames go to the core as
+// JPEG, which encodes them with the
 // music and the sound of the videos (core/animaticExport.js).
 //
 // Items that do not move are painted once, at the sharpness the tightest framing needs, then only
@@ -11,8 +12,10 @@
 import { nr, type AnimaticSoundPiece } from "@/lib/bridge";
 import { useBoard } from "../useReferenceBoard";
 import { isCoreFileRef, type BoardItem } from "../referenceShared";
-import { paintItemSource, readableMediaUrl, renderBoardCanvas, visibleItems } from "../boardRender";
-import { FX_DUR_MAX, cameraAt, clipDuration, viewForRect, type ClipData, type LongItem } from "./clipModel";
+import { paintDrawings, paintItemSource, readableMediaUrl, renderBoardCanvas, visibleItems } from "../boardRender";
+import { withDrawings } from "./clipDrawings";
+import { paintNote } from "./noteBand";
+import { FX_DUR_MAX, cameraAt, clipDuration, presentAt, viewForRect, type ClipData, type LongItem } from "./clipModel";
 import {
   duckSpans, frameCount, itemSpans, lookAcross, narrowestCamera, pinRect, soundPieces, videoTimeAt,
   MAX_SOUND_PIECES, type VideoMode,
@@ -99,8 +102,8 @@ function waitFor(el: HTMLVideoElement, event: "loadeddata" | "seeked", ms: numbe
   });
 }
 
-// A playable copy of the item's range: the core cuts it to MP4 (any container, a trimmed range),
-// else the file itself when the webview reads it.
+// A copy of the item's whole range made for the export (any container, the size the frame needs),
+// never the board's preview, which is short and small; else the file itself when the webview reads it.
 async function openVideo(clip: ClipData, item: BoardItem, height: number): Promise<VideoSource | null> {
   if (!isCoreFileRef(item.ref)) return null;
   const start = item.trimIn && item.trimIn > 0 ? item.trimIn : 0;
@@ -108,7 +111,7 @@ async function openVideo(clip: ClipData, item: BoardItem, height: number): Promi
   let src = "";
   let offset = start;
   if (end != null && nr.proxy) {
-    const r = await nr.proxy({ input: item.ref, start, end, priority: "high", height, requireVideo: true }).catch(() => null);
+    const r = await nr.proxy({ input: item.ref, start, end, height, forExport: true }).catch(() => null);
     if (r?.ok && r.path) { src = readableMediaUrl(r.path); offset = 0; }
   }
   if (!src) src = readableMediaUrl(item.ref);
@@ -295,6 +298,14 @@ async function paintFrame(ctx: CanvasRenderingContext2D, clip: ClipData, items: 
     ctx.restore();
   }
 
+  // The overlay shows a pinned item: a drawing laid on it has no place on the board.
+  const present = presentAt(clip, t);
+  for (const l of clip.long) if (l.pin) present.delete(l.id);
+  ctx.save();
+  ctx.setTransform(view.scale, 0, 0, view.scale, view.tx, view.ty);
+  paintDrawings(ctx, withDrawings(items, present));
+  ctx.restore();
+
   for (const { l, at } of shown) {
     if (!l.pin || !at) continue;
     const { look } = at;
@@ -310,6 +321,8 @@ async function paintFrame(ctx: CanvasRenderingContext2D, clip: ClipData, items: 
     } else if (l.still) ctx.drawImage(l.still.canvas, r.x, r.y, r.w, r.h);
     ctx.restore();
   }
+
+  paintNote(ctx, clip, t, W, H);
 }
 
 const jpegBase64 = (canvas: HTMLCanvasElement) => {

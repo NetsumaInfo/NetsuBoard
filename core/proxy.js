@@ -462,6 +462,65 @@ async function pingpongSegment({ input, start, end, height, token, codec, settin
   return job;
 }
 
+// --- Export copy ---------------------------------------------------------------------------------
+// What an Animatic export reads a video from. The preview proxy above is short (4 s) and small (the
+// preview setting): right for a tile on the board, blurry and cut in an exported video. This copy is
+// the whole range, at the size the export needs (never above the source), with close keyframes: the
+// renderer seeks it frame by frame.
+const EXPORT_COPY_MIN = 240;
+const EXPORT_COPY_MAX = 2160;
+const EXPORT_COPY_TIMEOUT_MS = 10 * 60 * 1000;
+
+/** @param {{ input: string, start: number, span: number, height: number, encoder: string[], out: string }} o */
+function exportCopyArgs(o) {
+  return [
+    '-hide_banner', '-loglevel', 'error',
+    '-y', '-ss', String(o.start), '-i', o.input, '-t', String(o.span),
+    '-map', '0:v:0', '-an',
+    '-vf', `scale=-2:'trunc(min(ih,${o.height})/2)*2':flags=lanczos`,
+    ...o.encoder, '-g', '12',
+    '-movflags', '+faststart', '-f', 'mp4', o.out,
+  ];
+}
+
+async function exportSegment({ input, start, end, height, token }) {
+  const from = Math.max(0, Number(start) || 0);
+  const span = Number(end) - from;
+  if (typeof input !== 'string' || !input || /^[a-z][a-z0-9+.-]+:/i.test(input) || !(span > 0)) return { ok: false, error: 'invalid range' };
+  const h = Math.min(EXPORT_COPY_MAX, Math.max(EXPORT_COPY_MIN, Math.round(Number(height) || 1080)));
+  let caps;
+  try { caps = await getCapabilities(); } catch (_) { caps = { h264Encoder: null, h265Encoder: null, codecEncoderOptions: {} }; }
+  const hardware = selectProxyEncoder('h264', caps, 'auto');
+  const software = selectProxyEncoder('h264', { h264Encoder: null, h265Encoder: null }, 'auto');
+  const encoders = hardware.vendor === 'cpu' ? [hardware] : [hardware, software];
+  // The file may have been replaced since the last export: its size and date are part of the key.
+  let stamp = '';
+  try { const st = await fsp.stat(input); stamp = `${st.size}-${Math.round(st.mtimeMs)}`; } catch (_) { return { ok: false, error: t('sourceMissing') }; }
+  let failure = null;
+  for (const enc of encoders) {
+    const key = crypto.createHash('md5').update(`export|${input}|${stamp}|${from}|${end}|${enc.encoder}-v1-${h}`).digest('hex');
+    const file = path.join(getProxyDir(), `${key}.mp4`);
+    if (await fileReady(file)) { cacheIndex().touch(file); return { ok: true, path: file }; }
+    const tmp = `${file}.${proxyTmpSeq++}.tmp`;
+    try {
+      await fsp.mkdir(getProxyDir(), { recursive: true });
+      await ffSpawnCancellable(
+        exportCopyArgs({ input, start: from, span, height: h, encoder: proxyVideoArgs(enc, 'level3'), out: tmp }),
+        token, EXPORT_COPY_TIMEOUT_MS,
+      );
+      if (!(await fileReady(tmp))) throw new Error(t('proxyEmpty'));
+      await fsp.rename(tmp, file);
+      cacheIndex().record({ kind: 'proxy', file, source: input });
+      return { ok: true, path: file };
+    } catch (e) {
+      try { await fsp.rm(tmp, { force: true }); } catch (_) {}
+      if (e && e.cancelled) return { ok: false, cancelled: true };
+      failure = e;
+    }
+  }
+  return { ok: false, error: String((failure && failure.stderr) || failure).trim().split('\n').slice(-3).join(' ').slice(-300) };
+}
+
 // Vide TOUT le cache de proxies. Purge en bloc, sans distinction de rush : appelée par cacheAdmin
 // quand l'utilisateur demande le type « proxies » en entier (une purge ciblée passe par l'index).
 // Saute les fichiers verrouillés (en cours de lecture). NE TOUCHE PAS aux vignettes : elles sont
@@ -502,4 +561,4 @@ function proxyForget(files) {
   proxyMetaReady = null;
 }
 
-module.exports = { proxySegment, pingpongSegment, pingpongPlan, pingpongInput, pingpongGraph, proxyCancel, proxyCancelMany, proxyCancelAll, proxyActiveCount, proxyFrameSource, cleanProxies, proxyForget };
+module.exports = { proxySegment, exportSegment, exportCopyArgs, pingpongSegment, pingpongPlan, pingpongInput, pingpongGraph, proxyCancel, proxyCancelMany, proxyCancelAll, proxyActiveCount, proxyFrameSource, cleanProxies, proxyForget };

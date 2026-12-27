@@ -956,7 +956,7 @@ export interface NrApi {
   cachedScenes(filePath: string, model?: DetectModel, threshold?: number, options?: DetectOptions): Promise<SceneResult>;
   // `pingpong`: the range encoded forwards then backwards in one file, played as a plain loop. Refused
   // (`ok: false`) when the range is too long to reverse in memory — cf. core/proxy.js.
-  proxy(opts: { input: string; start: number; end: number; priority?: "high" | "low"; height?: number; token?: number; codec?: "h264" | "hevc"; requireVideo?: boolean; requireAudio?: boolean; pingpong?: boolean; settings?: PreviewGenerationSettings["proxy"] }): Promise<{ ok: boolean; path?: string; error?: string; cancelled?: boolean; pingpong?: boolean }>;
+  proxy(opts: { input: string; start: number; end: number; priority?: "high" | "low"; height?: number; token?: number; codec?: "h264" | "hevc"; requireVideo?: boolean; requireAudio?: boolean; pingpong?: boolean; forExport?: boolean; settings?: PreviewGenerationSettings["proxy"] }): Promise<{ ok: boolean; path?: string; error?: string; cancelled?: boolean; pingpong?: boolean }>;
   proxyCancel(token: number): void;
   // Renvoie le CHEMIN du jpeg en cache (à passer à mediaUrl() pour l'affichage), pas un data URI.
   // `priority` : "high" (défaut) pour une carte à l'écran, "low" pour une carte encore hors champ —

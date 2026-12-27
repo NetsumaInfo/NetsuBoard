@@ -4,8 +4,9 @@
 
 import type { BoardItem } from "../referenceShared";
 import { renderBoardCanvas } from "../boardRender";
+import { sceneAt } from "./clipDrawings";
 import { cameraAt, clipDuration, formatTime, presentAt, shotEnd, type ClipData } from "./clipModel";
-import { wrapText } from "./wrapText";
+import { wrapLines, wrapText } from "./wrapText";
 
 export interface SheetLabels { shot: (n: number) => string; title: string; subtitle: string }
 
@@ -43,12 +44,12 @@ export async function renderStoryboardSheet(clip: ClipData, items: BoardItem[], 
     const end = shotEnd(clip, i);
     const mid = (s.start + end) / 2;
     const present = presentAt(clip, mid);
-    const shown = items.filter((it) => present.has(it.id));
+    const shown = sceneAt(items, present);
     g.fillStyle = "#000";
     g.fillRect(x, y, THUMB_W, THUMB_H);
     if (shown.length) {
       try {
-        const shot = await renderBoardCanvas(shown, { rect: cameraAt(clip, mid), width: THUMB_W, background: "#000", shapes: false });
+        const shot = await renderBoardCanvas(shown, { rect: cameraAt(clip, mid), width: THUMB_W, background: "#000", shapes: true });
         g.drawImage(shot, x, y, THUMB_W, THUMB_H);
       } catch { /* a media that cannot be read: the frame stays black */ }
     }
@@ -69,7 +70,7 @@ export async function renderStoryboardSheet(clip: ClipData, items: BoardItem[], 
     if (s.note) {
       g.fillStyle = "#d4d4d8";
       g.font = `400 17px ${font}`;
-      wrapText(s.note, THUMB_W, (t) => g.measureText(t).width, 3).forEach((line, k) => g.fillText(line, x, y + THUMB_H + 54 + k * 21));
+      wrapLines(s.note, THUMB_W, (t) => g.measureText(t).width, 3).forEach((line, k) => g.fillText(line, x, y + THUMB_H + 54 + k * 21));
     }
   }
   // Duration of the track, bottom right, so the sheet says how long the piece runs.

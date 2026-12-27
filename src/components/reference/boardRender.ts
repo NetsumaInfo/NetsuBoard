@@ -583,6 +583,11 @@ export async function renderBoardCanvas(items: BoardItem[], opts: RenderOptions 
   return canvas;
 }
 
+// The draw layer alone, in board coordinates: the caller has set the view on the context.
+export function paintDrawings(ctx: CanvasRenderingContext2D, items: BoardItem[]): void {
+  shapesOf(items).forEach((s) => paintShape(ctx, s));
+}
+
 // PNG d'un seul item, à sa taille affichée — utilisé par « Copier » (presse-papiers système).
 export async function itemToPngBlob(item: BoardItem): Promise<Blob | null> {
   const canvas = document.createElement("canvas");

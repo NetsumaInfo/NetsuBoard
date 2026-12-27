@@ -29,3 +29,10 @@ export function wrapText(text: string, max: number, measure: (s: string) => numb
   out[limit - 1] = `${last}…`;
   return out;
 }
+
+// Same, keeping the line breaks typed in the text.
+export function wrapLines(text: string, max: number, measure: (s: string) => number, limit = 3): string[] {
+  const all = text.split(/\r?\n/).flatMap((part) => wrapText(part, max, measure, Infinity));
+  if (all.length <= limit) return all;
+  return [...all.slice(0, limit - 1), ...wrapText(all.slice(limit - 1).join(" "), max, measure, 1)];
+}

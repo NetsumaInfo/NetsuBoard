@@ -12,7 +12,9 @@ import { NetsuIcon } from "@/components/ui/netsu-icon";
 import { Separator } from "@/components/ui/separator";
 import { Spinner } from "@/components/ui/spinner";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import {
+  DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { useBoard } from "../useReferenceBoard";
 import {
   addMark, clipDuration, cutAt, formatTime, insertShot, markIn, markOut, neighbourShotStart, nudgeCut, patchShot, pruneClip, shotIndexAt,
@@ -404,6 +406,14 @@ export function ClipTimeline() {
               <DropdownMenuItem onClick={() => { const c = latest(); if (c) startPresent(c.shots[shotIndexAt(c, useClipPlayer.getState().time)].start); }}>
                 {t("clip.presentShot")}
               </DropdownMenuItem>
+              <DropdownMenuSeparator />
+              <DropdownMenuCheckboxItem
+                checked={!!clip.showNotes}
+                disabled={readonly}
+                onCheckedChange={(v) => { const c = latest(); if (c) commit({ ...c, showNotes: v || undefined }); }}
+              >
+                {t("clip.showNotes")}
+              </DropdownMenuCheckboxItem>
             </DropdownMenuContent>
           </DropdownMenu>
         </div>

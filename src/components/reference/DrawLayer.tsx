@@ -22,6 +22,8 @@ import { FLAT_PRESSURE, pressureWidth, tiltLean, usesEraser } from "./tabletInpu
 import { attachShape, detachShape, indexItems, reanchorShape, resolveShapes } from "./drawAnchor";
 import { frameAtPoint } from "./boardFrames";
 import { isLink } from "./links/model";
+import { drawingShown } from "./clip/clipDrawings";
+import { useClipPlayer } from "./clip/clipPlayer";
 import { useLiveGeom } from "./boardLive";
 import { ShapeView } from "./ShapeView";
 import { ShapeInspector } from "./ShapeInspector";
@@ -141,7 +143,16 @@ export function DrawLayer() {
     if (!anchored || !Object.keys(liveGeom).length) return boardItems;
     return boardItems.map((it) => (liveGeom[it.id] ? { ...it, ...liveGeom[it.id] } : it));
   }, [boardItems, liveGeom, anchored]);
-  const shapes = useMemo(() => resolveShapes(stored, anchoredItems), [stored, anchoredItems]);
+  const resolved = useMemo(() => resolveShapes(stored, anchoredItems), [stored, anchoredItems]);
+  // Present: a drawing laid on an item shows only with it, as in the video export.
+  const present = useClipPlayer((s) => (s.presenting ? s.present : null));
+  const pinned = useClipPlayer((s) => s.pinned);
+  const shapes = useMemo(() => {
+    if (!present || !anchored) return resolved;
+    const ids = new Set(boardItems.map((it) => it.id));
+    const onBoard = new Set([...present].filter((id) => !pinned.has(id)));
+    return resolved.filter((s) => drawingShown(s, onBoard, (id) => ids.has(id)));
+  }, [resolved, present, pinned, anchored, boardItems]);
 
   // Culling des tracés, même logique que les items : seuls ceux qui croisent le viewport élargi
   // (une marge d'un viewport de chaque côté) sont rendus. Sans lui, un board très annoté rendait

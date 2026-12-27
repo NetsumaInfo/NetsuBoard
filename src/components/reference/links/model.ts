@@ -95,8 +95,9 @@ export function dashPatch(dashed: boolean): { dash: DashStyle } {
 // Identity helpers
 // ---------------------------------------------------------------------------------------------
 
+// An arrow drawn within one item is a drawing on it, never a link from the item to itself.
 export function isLink(s: DrawShape): boolean {
-  return (s.t === "arrow" || s.t === "line") && !!s.a1 && !!s.a2;
+  return (s.t === "arrow" || s.t === "line") && !!s.a1 && !!s.a2 && s.a1.id !== s.a2.id;
 }
 
 // Both ends are items of the level on screen. A link into a folded folder (its items are parked in

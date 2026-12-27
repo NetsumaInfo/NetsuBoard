@@ -202,7 +202,7 @@ function ShotNote({ clip, index, readonly, commit }: { clip: ClipData; index: nu
     return (
       <textarea
         autoFocus
-        rows={2}
+        rows={3}
         defaultValue={note ?? ""}
         placeholder={t("clip.notePlaceholder")}
         aria-label={t("clip.note")}
@@ -228,7 +228,7 @@ function ShotNote({ clip, index, readonly, commit }: { clip: ClipData; index: nu
       onClick={() => setEditing(true)}
       className={cn(
         "mt-0.5 block w-full text-left text-[11px] leading-snug",
-        note ? "line-clamp-2 text-foreground/80" : "text-muted-foreground/70 opacity-0 group-focus-within:opacity-100 group-hover:opacity-100 [@media(hover:none)]:opacity-100",
+        note ? "line-clamp-3 whitespace-pre-line text-foreground/80" : "text-muted-foreground/70 opacity-0 group-focus-within:opacity-100 group-hover:opacity-100 [@media(hover:none)]:opacity-100",
       )}
     >
       {note || t("clip.addNote")}

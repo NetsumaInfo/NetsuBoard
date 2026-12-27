@@ -80,13 +80,34 @@ describe("clip model", () => {
 
   it("moves the camera inside a shot and glides between shots", () => {
     let c = { ...clip(), shots: [{ ...makeClip(F, []).shots[0], to: G }] };
-    expect(cameraAt(c, 10).x).toBeCloseTo(800);
+    // Halfway in time: the width is the geometric mean, the corner still on the straight path.
+    const half = cameraAt(c, 10);
+    expect(half.w).toBeCloseTo(Math.sqrt(F.w * G.w));
+    expect((half.x - F.x) / (G.x - F.x)).toBeCloseTo((half.w - F.w) / (G.w - F.w));
     c = cutAt(c, 10);
     c = { ...c, shots: c.shots.map((s, i) => (i === 1 ? { ...s, from: F, to: F, transition: "glide" as const, glide: 2 } : s)) };
     const mid = cameraAt(c, 11);
     expect(mid.x).toBeGreaterThan(0);
     expect(mid.x).toBeLessThan(800);
     expect(cameraAt(c, 13).x).toBeCloseTo(0);
+  });
+
+  it("zooms at an even pace, and a cut inside a zoom changes nothing", () => {
+    const from = { x: 0, y: 0, w: 1600, h: 900 };
+    const to = { x: -2400, y: -1350, w: 6400, h: 3600 };
+    let c = makeClip(from, []);
+    c = { ...c, length: 10, shots: [{ ...c.shots[0], from, to }] };
+    // ×4 over the shot: ×2 at its middle.
+    expect(cameraAt(c, 5).w).toBeCloseTo(3200);
+    expect(cameraAt(c, 5).h).toBeCloseTo(1800);
+    expect(cameraAt(c, 0)).toEqual(from);
+    const before = [2, 4, 7, 9].map((t) => cameraAt(c, t));
+    const cut = cutAt(c, 4);
+    [2, 4, 7, 9].forEach((t, i) => {
+      const r = cameraAt(cut, t);
+      expect(r.x).toBeCloseTo(before[i].x);
+      expect(r.w).toBeCloseTo(before[i].w);
+    });
   });
 
   it("snaps to the nearest beat within tolerance", () => {

@@ -81,6 +81,8 @@ export interface ClipData {
   marks?: ClipMark[];
   // Length of the track when there is no music (seconds); unset = DEFAULT_DURATION.
   length?: number;
+  // Show the note of each shot at the bottom of the frame, in Present and in the video.
+  showNotes?: boolean;
 }
 
 export const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
@@ -113,8 +115,13 @@ export function boundsOfBoxes(boxes: Box[]): Box | null {
   return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
 }
 
+// The straight path from a to b, travelled so the zoom looks even: each instant scales the picture
+// by the same factor. At an even change of width, a wide zoom out would rush off then crawl.
 export function lerpRect(a: ClipRect, b: ClipRect, k: number): ClipRect {
-  const t = Math.min(1, Math.max(0, k));
+  const p = Math.min(1, Math.max(0, k));
+  const ratio = b.w / a.w;
+  const zooms = a.w > 0 && b.w > 0 && Math.abs(ratio - 1) > 1e-4;
+  const t = zooms ? (Math.pow(ratio, p) - 1) / (ratio - 1) : p;
   return { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t, w: a.w + (b.w - a.w) * t, h: a.h + (b.h - a.h) * t };
 }
 
@@ -154,6 +161,7 @@ export function normalizeClip(raw: unknown): ClipData | null {
     videos: c.videos && typeof c.videos === "object" ? c.videos : {},
     ...(c.fx && typeof c.fx === "object" ? { fx: c.fx } : {}),
     ...(typeof c.length === "number" && c.length > 0 ? { length: c.length } : {}),
+    ...(c.showNotes === true ? { showNotes: true } : {}),
     ...(Array.isArray(c.marks)
       ? { marks: c.marks.filter((m) => m && typeof m.id === "string" && typeof m.t === "number").sort((a, b) => a.t - b.t) }
       : {}),
